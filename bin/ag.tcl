@@ -693,6 +693,14 @@ proc GenerateDepends {lang cflags source} {
 	}
 
 	set deps [mkv::p::TranslateDeps $deps]
+	set normalized_deps ""
+	foreach dep $deps {
+		if {[file pathtype $dep] != "absolute"} {
+			set dep [file join $agv::builddir $dep]
+		}
+		lappend normalized_deps [file normalize $dep]
+	}
+	set deps $normalized_deps
 
 	# Rules are generated in the convention of "make".
 	# Make them a plain list, as needed for "make.tcl"
@@ -3652,9 +3660,11 @@ proc GenerateMakefile {target fd} {
 				if {[llength $data] > 1} {
 					set action [lindex $data end]
 					set ruledeps [MakefileDependencies [lrange $data 0 end-1]]
-					set data [list $ruledeps $action]
+				} else {
+					set action [lindex $data 0]
+					set ruledeps ""
 				}
-				puts $fd "rule $tarfile $data"
+				puts $fd [list rule $tarfile {*}$ruledeps $action]
 				if { $flags != "" } {
 					puts $fd "setflags $tarfile $flags"
 				}
@@ -3762,6 +3772,11 @@ proc GenerateMakefile {target fd} {
 }
 
 proc MakefileDependency target {
+	set db [TargetDatabase $target]
+	if {$db == ""} {
+		return $target
+	}
+
 	if { [lindex [file split $target] 0] == ".." } {
 		return ""
 	}
