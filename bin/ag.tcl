@@ -2952,10 +2952,26 @@ proc ResolveForeignDependency {dependency project_dir} {
 	if { $project_dir == "" } {
 		return $dependency
 	}
-	set scoped [prelocate [file join $project_dir $dependency] $agv::builddir $agv::toplevel]
+	set relative_scoped [file join $project_dir $dependency]
+	set scoped [prelocate $relative_scoped $agv::builddir $agv::toplevel]
 	if { [TargetDatabase $scoped] != "" } {
 		return $scoped
 	}
+
+	# A foreign dependency may be a target inside a mounted parent directory,
+	# even when that exact target is not mounted in this interpreter.
+	set parts [file split $relative_scoped]
+	for {set i [expr {[llength $parts] - 2}]} {$i >= 0} {incr i -1} {
+		set candidate [join [lrange $parts 0 $i] /]
+		set db [TargetDatabase $candidate]
+		if {$db == ""} {
+			continue
+		}
+		if {[dict:at $db type] in {directory library}} {
+			return $relative_scoped
+		}
+	}
+
 	return $dependency
 }
 
