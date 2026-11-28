@@ -666,7 +666,8 @@ proc CreateDepGenCommand {lang cflags source} {
 
 proc GenerateDepends {lang cflags source} {
 
-	set cmd [CreateDepGenCommand $lang $cflags $source]
+	set dep_source [prelocate [file join $agv::srcdir $source] $agv::builddir $agv::toplevel]
+	set cmd [CreateDepGenCommand $lang $cflags $dep_source]
 	puts stderr "Generating dependencies for: $source"
 	vlog "Dep command: $cmd"
 
@@ -676,15 +677,14 @@ proc GenerateDepends {lang cflags source} {
 #		puts " --> $c"
 #	}
 
-	# The command should be run originally in the source directory
-	if { [catch {
-				set wd [pwd]
-				cd $agv::srcdir
-				$::g_debug "<Entering> [pwd]"
-				set deps [exec {*}$cmd]
-				cd $wd
-				$::g_debug "<Back in> [pwd]"
-			} error] } {
+	# Flags are relocated to the build directory, so run dependency scans there.
+	set wd [pwd]
+	cd $agv::builddir
+	$::g_debug "<Entering> [pwd]"
+	set code [catch {set deps [exec {*}$cmd]} error]
+	cd $wd
+	$::g_debug "<Back in> [pwd]"
+	if {$code} {
 		puts stderr "ERROR: dependency generation command failed:\n> $cmd\n$error"
 		puts stderr "If this is because of nonexistent HEADER file, use:\n"
 		puts stderr "\tag-info <cfile> -includes <hfile>'\n"
@@ -3718,9 +3718,16 @@ proc GenerateMakefile {target fd} {
 
 	# Now generate everything for the dependent targets
 	set deps [dict:at $agv::target($target) depends]
+	set project_dir ""
+	if { [dict:at $agv::target($target) foreign_parent] eq "1" } {
+		set project_dir ..
+	} elseif { [info exists agv::foreign($target)] } {
+		set project_dir [ForeignProjectDirectory $target]
+	}
 
 	vlog "Makefile generator: will generate sub-rules for deps: $deps"
 	foreach d $deps {
+		set d [ResolveForeignDependency $d $project_dir]
 		lassign [CheckDefinedTarget $d] d spec
 		#if { [IsSubTarget $d] } {
 		#	vlog " --- skipping target in a subdir: $d"
