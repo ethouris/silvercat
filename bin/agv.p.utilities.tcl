@@ -192,7 +192,7 @@ proc PrepareGeneralTargets {} {
 			# Directory must be treated special way
 			$::g_debug " --> Added to 'all' as $t/all (because $type)"
 			CheckDefinedTarget $t/all  ;# Create it lazily
-			set addtargets "$t $t/all"
+			set addtargets "$t/all"
 		} elseif { {all} in [pget agv::p::typeflags($type)] } {
 			$::g_debug " --> Added to 'all' (because $type)"
 			set addtargets $t
@@ -210,6 +210,16 @@ proc PrepareGeneralTargets {} {
 	$::g_debug " --: TOTAL EXTRACTED TARGETS: $subtargets"
 	$::g_debug " --: TOTAL ADDITIONAL TARGETS: $extratargets"
 	set subtargets [ReorderTargets $subtargets]
+	set localtargets ""
+	set directorytargets ""
+	foreach t $subtargets {
+		if {[string match */all $t] && [file dirname $t] in [pget agv::p::directories]} {
+			lappend directorytargets $t
+		} else {
+			lappend localtargets $t
+		}
+	}
+	set subtargets [concat $localtargets $directorytargets]
 
 	set otargets ""
 	# Now filter out those targets that are already

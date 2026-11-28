@@ -2568,6 +2568,11 @@ proc GetFlatInstallDeps {target} {
 	foreach d [dict:at $agv::target($target) depends] {
 		# The 'depends' field contains dependency spec together with libspec
 		lassign [CheckDefinedTarget $d] d spec
+		set d [MakefileDependency $d]
+		if {$d == ""} {
+			continue
+		}
+		lassign [CheckDefinedTarget $d] d spec
 		
 		set phonies [dict keys [dict:at $agv::target($d) phony]]
 		$::g_debug "Checking if '$d' is installable in phonies: $phonies"
@@ -2889,6 +2894,7 @@ proc GenerateCompileRule {db lang objfile source deps target_deps} {
 	set compiler [dict get $agv::profile($lang) compile]
 	set oflag [dict get $agv::profile($lang) compile_oflag]
 
+	set target_deps [MakefileDependencies $target_deps]
 	if {$target_deps != ""} {
 		append target_deps " "
 	}
@@ -3357,6 +3363,7 @@ proc GenerateExecutableLinkRule {type db outfile} {
 	# (be it phony or file-based target). The exact file that
 	# needs to be used in the command is already extracted
 	# by GetDependentLibraryTargets.
+	set depends [MakefileDependencies [dict:at $db depends]]
 	set rule "$objects $depends {\n\t$command$maybe_dump\n}"
 
 	return $rule
@@ -3388,6 +3395,7 @@ proc GenerateLinkRule:library {libtype db outfile} {
 
 	set objects [dict:at $db objects]
 	set deps [dict:at $db depends]
+	set makedeps [MakefileDependencies $deps]
 
 	# Add all dependent objects to the archive (NOT dependent libraries)
 	foreach d $deps {
@@ -3405,7 +3413,7 @@ proc GenerateLinkRule:library {libtype db outfile} {
 		set maybe_dump "\n\t@%pwrite $infofile {[GenerateInfoGen $objects $outfile $command]}"
 	}
 
-	set rule "$objects {\n\t$command$maybe_dump\n}"
+	set rule "$objects $makedeps {\n\t$command$maybe_dump\n}"
 	return $rule
 }
 
@@ -3641,6 +3649,11 @@ proc GenerateMakefile {target fd} {
 
 		if { $rules != "" } {
 			foreach {tarfile data} $rules {
+				if {[llength $data] > 1} {
+					set action [lindex $data end]
+					set ruledeps [MakefileDependencies [lrange $data 0 end-1]]
+					set data [list $ruledeps $action]
+				}
 				puts $fd "rule $tarfile $data"
 				if { $flags != "" } {
 					puts $fd "setflags $tarfile $flags"
@@ -3668,7 +3681,7 @@ proc GenerateMakefile {target fd} {
 				set alldone true
 
 				puts $fd "# EXPOSING all first"
-				set all_deps [dict:at $phony all]
+				set all_deps [MakefileDependencies [dict:at $phony all]]
 				puts $fd "phony all $all_deps"
 				set all_install_deps ""
 
@@ -3703,6 +3716,7 @@ proc GenerateMakefile {target fd} {
 				if { $alldone && $rule == "all" } {
 					continue
 				}
+				set deps [MakefileDependencies $deps]
 				$::g_debug "Generating for target '$target' - forwarder to deps: $deps"
 				puts $fd "# TO GENERATE phony rule '$rule'"
 				puts $fd "phony $rule $deps"
@@ -3729,6 +3743,10 @@ proc GenerateMakefile {target fd} {
 	foreach d $deps {
 		set d [ResolveForeignDependency $d $project_dir]
 		lassign [CheckDefinedTarget $d] d spec
+		set d [MakefileDependency $d]
+		if {$d == ""} {
+			continue
+		}
 		#if { [IsSubTarget $d] } {
 		#	vlog " --- skipping target in a subdir: $d"
 		#	continue
@@ -3741,6 +3759,34 @@ proc GenerateMakefile {target fd} {
 	puts $fd [SynthesizeClean $target]
 
 	return true
+}
+
+proc MakefileDependency target {
+	if { [lindex [file split $target] 0] == ".." } {
+		return ""
+	}
+
+	set parts [file split $target]
+	for {set i [expr {[llength $parts] - 1}]} {$i >= 0} {incr i -1} {
+		set directory [join [lrange $parts 0 $i] /]
+		if {$directory ni [pget agv::p::directories]} {
+			continue
+		}
+		return [file join $directory all]
+	}
+
+	return $target
+}
+
+proc MakefileDependencies dependencies {
+	set result ""
+	foreach dependency $dependencies {
+		set dependency [MakefileDependency $dependency]
+		if {$dependency != ""} {
+			lappend result $dependency
+		}
+	}
+	return [pluniq $result]
 }
 
 proc SynthesizeClean {target} {
@@ -3808,7 +3854,7 @@ proc SynthesizeClean {target} {
 		# XXX Check it this doesn't have to be a more general rule and instead
 		# this should't be checked whether the target has a chance to get generated.
 		set cleancmd "\n"
-		foreach d [ag . ?depends] {
+		foreach d [MakefileDependencies [ag . ?depends]] {
 			lassign [CheckDefinedTarget $d] d spec
 			append cleancmd "\t%autoclean $d $cleanflags\n"
 		}
@@ -3827,7 +3873,7 @@ proc SynthesizeClean {target} {
 		foreach d [pget agv::p::directories] {
 			append orule "\t%submake -C $d distclean\n"
 		}
-		foreach d [ag . ?depends] {
+		foreach d [MakefileDependencies [ag . ?depends]] {
 			lassign [CheckDefinedTarget $d] d spec
 			append orule "\t%autoclean $d\n\t%autoclean $d distclean\n"
 		}
@@ -4045,6 +4091,9 @@ proc CheckDefinedTarget {target {dspec {}}} {
 	set subtarget [file join {*}[lrange $parts [expr {$dir_end + 1}] end]]
 
 	set foreigntarget [pget agv::foreign($target)]
+	if {$subtarget == "all" && $dir in [pget agv::p::directories]} {
+		set foreigntarget ""
+	}
 
 	set base [pget agv::target($target)]
 	set agv::target($target) [dict merge $base [plist {
@@ -4108,6 +4157,25 @@ proc PrepareForeignParentTarget target {
 }
 
 proc agp-prepare-database {target {parent ""}} {
+	if {![info exists agv::p::preparing_targets]} {
+		set agv::p::preparing_targets {}
+	}
+	set cycle_start [lsearch -exact $agv::p::preparing_targets $target]
+	if {$cycle_start != -1} {
+		set cycle [concat [lrange $agv::p::preparing_targets $cycle_start end] $target]
+		error "Circular target dependency: [join $cycle { -> }]"
+	}
+
+	lappend agv::p::preparing_targets $target
+	set code [catch {agp-prepare-database-core $target $parent} result options]
+	set agv::p::preparing_targets [lrange $agv::p::preparing_targets 0 end-1]
+	if {$code} {
+		return -options $options $result
+	}
+	return $result
+}
+
+proc agp-prepare-database-core {target {parent ""}} {
 	vlog "--- Preparing database for target '$target'"
 
 	# Make sure that the profile contains at least the "default"

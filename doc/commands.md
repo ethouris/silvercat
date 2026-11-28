@@ -241,7 +241,9 @@ rebuilding if any of them were modified.
 
 Defines subdirectories, which are considered integral part of this build
 file. The directory should contain a separate build file on its own and
-it will be processed in a slave interpreter.
+it will be processed in a slave interpreter. The generated makefile uses
+the subdirectory's `all` target as its local dependency; it does not expose
+individual targets from the subdirectory.
 
 ## `ag-interp`
 
