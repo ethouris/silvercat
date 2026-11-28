@@ -1,0 +1,28 @@
+package require ag 0.9
+
+ag-profile gcc-native
+ag-profile posix-install
+
+ag-subdir src
+ag-subdir opt/cpr
+
+ag-profile {c c++} -I {
+	include/neapolis
+	opt/catch/include
+	opt/cpr/include
+}
+
+ag-profile c++ -std c++11
+
+ag neapolis -type library -libspec static -s $neapolisSourceFiles -depends opt/cpr/cpr
+ag neapolis -ldflags -- -pthread
+
+ag neapolisApp -type program -s src/main.cc -depends neapolis
+
+# Test must be defined HERE, after 'neapolis' target is defined because 'test'
+# contains an application that depends on 'neapolis'
+puts "PROCESSING: test"
+ag-subdir test
+puts "RETURN FROM test"
+
+

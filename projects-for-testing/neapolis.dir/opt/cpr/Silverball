@@ -1,0 +1,54 @@
+package require ag 0.9
+
+ag-profile gcc-native
+ag-profile posix-install
+
+ag-profile c++ -std c++11
+
+# Ok, as the corresponding EXECUTABLE_OUTPUT_PATH is not supported,
+# but it looks like this command
+# --- set(EXECUTABLE_OUTPUT_PATH ${CMAKE_BINARY_DIR}/bin) ---
+# is going to make the output stated as the directory drawn off
+# the toplevel build directory.
+
+# XXX MISSING FEATURE:
+
+# The $agv::toplevel is only the toplevel of the source build file.
+# The hiearchy of directories added through the ag-subdir command
+# corresponds to the name in the source specification, and this is
+# then the build directory for this very build file. So:
+
+# TOPLEVEL: .../neapolis.sub
+# THIS DIRECTORY: .../neapolus.sub/opt/cpr
+
+# The build at toplevel was configured, let's say:
+# .../neapolis.sub/build-release
+
+# So:
+# $agv::srcdir = .../neapolus.sub/opt/cpr
+# $agv::builddir = .../neapolis.sub/build-release/opt/cpr
+# $agv::toplevel = .../neapolus.sub/
+
+# We need to obtain .../neapolis.sub/build-release
+# Theoretically this can be extracted by cutting off
+# the relative part of the current directory from the
+# builddir, but this isn't very convenient, as well as this
+# prevents the feature that allows to specify replacement
+# path in the build structure for particular directories:
+
+# ag-subdir opt/cpr -builddir cpr
+
+# This is not yet supported, but likely this has to change:
+#
+# $agv::srcdir - the current source directory (in the build hierarchy)
+# $agv::top_srcdir
+# $agv::builddir
+# $agv::top_builddir
+
+# An alternative would be $agv::top::srcdir, but namespaces
+# do not sound good in this case. Also the $agv::toplevel sounds
+# still good, as simply the toplevel directory for everything,
+# but then it's the toplevel of the directory where the build
+# started, not necessarily any "project toplevel" directory,
+# so it's still not so independent.
+

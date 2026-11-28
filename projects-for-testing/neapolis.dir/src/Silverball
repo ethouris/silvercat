@@ -1,0 +1,22 @@
+
+# The original CMakeLists.txt is using the absolute path,
+# which we could do by using $agv::srcdir, but the problem
+# is, Silvercat uses relative paths. So, we need to take the
+# top directory from the parent and relativize it.
+
+set upsrcdir [ag-interp .. {set agv::srcdir}]
+set basedir [prelocate $agv::srcdir $upsrcdir]
+
+# It must be done this way because it would be complicated
+# to obtain the exact path of the current directory relative
+# to the parent directory. Could use absolute paths as well,
+# but it would have to be relativized.
+
+# The original CMakeLists.txt defines the use of
+# neapolisSourceFiles as local, and set the same, so
+# we follow suit, even if it souds weird
+
+pinit neapolisSourceFiles ""
+
+ag-interp .. [list set neapolisSourceFiles [list {*}$neapolisSourceFiles $basedir/Client.cc]]
+

@@ -1,0 +1,11 @@
+
+ag-profile gcc-native
+ag-profile posix-install
+
+ag-profile c++ -I . -depspec cached
+
+ag neapolisTest -type program -s Client.cc main.cc -depends ../neapolis
+
+
+
+
