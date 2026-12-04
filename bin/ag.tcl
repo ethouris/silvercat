@@ -129,6 +129,8 @@ namespace eval agv {
 		# Data: {flags sources depends} 
 		# Missing = not processed yet. Use lappend processed(target) sources
 		array set processed ""
+
+		set current_file [file normalize $argv0]
 	}
 
 	set exe $p::exefor([info sharedlibextension])
