@@ -40,7 +40,7 @@ if { $STD != "" } {
 	}
 	set parts [split $stdver ""]
 	if { [lindex $parts 0] < 1 } {
-		set STD_APPS c++11
+		set STD_APPS c++17
 		if { $stdver != "03" } {
 			error "C++0x series is only C++03"
 		}
@@ -53,7 +53,7 @@ if { $STD != "" } {
 	set STD_SRTLIB $STD
 } else {
 	set STD_SRTLIB "" ;# use compiler default
-	set STD_APPS c++11
+	set STD_APPS c++17
 }
 
 set clang_sanitizers {
@@ -78,14 +78,15 @@ proc macroflag {flag} {
 }
 
 proc config-define {pfx cat name {target {}}} {
-	set fullname "$pfx-$cat-$name"
+	set ff [expr {$pfx != "" ? "$pfx-" : ""}]
+	set fullname "${ff}$cat-$name"
 	set ppvar [macroflag $fullname]
 	
 	if {[ag-config $cat $name]} {
 		if {$target == {}} {
 			ag-profile {c c++} -D $ppvar=1
 		} else {
-			ag $target -D SRT_$ppvar=1
+			ag $target -D $ppvar=1
 		}
 		#puts "Per --$cat-$name, add -DSRT_$ppvar=1"
 	}
@@ -282,10 +283,10 @@ if {![ag-config enable logging]} {
 config-define hvu enable heavy-logging
 
 ag-config enable encryption on -h "Build with encryption supported"
-config-define srt enable encryption $TARGET_srt
+config-define srt enable encryption
 
 ag-config enable aead off -h "Enable AEAD support (requires enabled encryption)"
-config-define srt enable aead $TARGET_srt
+config-define srt enable aead
 
 ag-config enable getnameinfo no -h "Use getnameinfo() to resolve IP names"
 config-define srt enable getnameinfo
@@ -294,7 +295,7 @@ ag-config enable pktinfo [expr {$tcl_platform(platform) == "Linux"}] -h "Support
 config-define srt enable pktinfo
 
 ag-config enable bonding on -h "Build with Bonding feature"
-config-define srt enable bonding
+config-define "" enable bonding
 
 # XXX
 # As Silvercat doesn't support virtual libraries yet,
@@ -664,7 +665,22 @@ ag-option --with-gtest-basedir "" -h "Specify manually gtest directory"
 
 if {[ag-config enable unittests]} {
 
-	ag test-srt -type program -I //apps -depends $TARGET_srt
+	ag test-srt -type program -I //apps -depends $TARGET_srt/static
+
+	# XXX NOTE: CMake somehow doesn't have this problem. Possibly the
+	# settings applying to the library should be derived somehow.
+	# Not sure how CMake detects this that there are some macros that
+	# are applied when compiling the library and they should be also
+	# defined when compiling this one. Tests area also not dependent
+	# on the library like the usual applications, they reach out to
+	# the guts of the library, but not sure how CMake recognizes this.
+	if {[ag-config enable encryption]} {
+		if {$USE_ENCLIB in $enclib_cryspr2} {
+			ag test-srt -D CRYSPR2
+		}
+		ag test-srt {*}$enclib_defines
+	}
+
 	#ag test-srt -s [glob test/*.cpp]
 	ag-maf test-srt test filelist.maf -s SOURCES
 
