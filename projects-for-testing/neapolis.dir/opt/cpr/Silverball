@@ -19,15 +19,15 @@ ag-profile c++ -std c++11
 # then the build directory for this very build file. So:
 
 # TOPLEVEL: .../neapolis.sub
-# THIS DIRECTORY: .../neapolus.sub/opt/cpr
+# THIS DIRECTORY: .../neapolis.sub/opt/cpr
 
 # The build at toplevel was configured, let's say:
 # .../neapolis.sub/build-release
 
 # So:
-# $agv::srcdir = .../neapolus.sub/opt/cpr
+# $agv::srcdir = .../neapolis.sub/opt/cpr
 # $agv::builddir = .../neapolis.sub/build-release/opt/cpr
-# $agv::toplevel = .../neapolus.sub/
+# $agv::toplevel = .../neapolis.sub/
 
 # We need to obtain .../neapolis.sub/build-release
 # Theoretically this can be extracted by cutting off
