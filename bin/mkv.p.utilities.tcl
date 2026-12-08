@@ -615,10 +615,13 @@ proc plist args {
 	return $out
 }
 
-proc process-options {argv optargd} {
+proc process-options {argv optargd {collect_longoption_args 0}} {
 
 	set longoptions ""
 	array set optargs $optargd
+	set argv_length [llength $argv]
+	set argv_index 0
+	set skip_until -1
 
 	# Set first all boolean options to false
 	foreach {on ov} $optargd {
@@ -649,8 +652,14 @@ proc process-options {argv optargd} {
 
 	set okey ""
 	foreach e $argv {
+		set current_index $argv_index
+		incr argv_index
+		if {$current_index <= $skip_until} {
+			continue
+		}
 
 		set follow ""
+		set explicit_follow 0
 		set continue 1
 		# This is for the case when the whole body needs to be repeated
 		# without getting to the next iteration
@@ -735,6 +744,7 @@ proc process-options {argv optargd} {
 
 					set follow [string range $e $pos+1 end]
 					set e [string range $e 0 $pos-1]
+					set explicit_follow 1
 				}
 				
 				if { [info exists optargs($e)] } {
@@ -779,6 +789,22 @@ proc process-options {argv optargd} {
 
 					break ; # meaning, continue iterations
 				} elseif { [string range $e 0 1] == "--" } {
+					if {$collect_longoption_args && !$explicit_follow} {
+						set values {}
+						set next_index $argv_index
+						while {$next_index < $argv_length} {
+							set next [lindex $argv $next_index]
+							if {[string index $next 0] == "-" && $next != "-"} {
+								break
+							}
+							lappend values $next
+							incr next_index
+						}
+						if {[llength $values] > 0} {
+							set follow $values
+							set skip_until [expr {$next_index - 1}]
+						}
+					}
 					lappend longoptions [string range $e 2 end] $follow
 					break
 				}

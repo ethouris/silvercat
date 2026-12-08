@@ -4848,7 +4848,7 @@ set opt_help {
 	--options "" "Display available project options (not running generation)"
 }
 
-if {[catch {lassign [process-options $argv $ag_optargs] g_args g_variables g_longoptions} outmsg]} {
+if {[catch {lassign [process-options $argv $ag_optargs 1] g_args g_variables g_longoptions} outmsg]} {
 	puts "\nError: $outmsg\n"
 	set help 1
 }

@@ -69,6 +69,14 @@ Defines or completes a configuration item, available for the user to override.
 The helptext is assigned to this option and will be presented when agcat is
 called with `--options` argument.
 
+On the `ag.tcl` command line, a long option, `--<option>` will consume all
+following non-option argument (not preceded by `-`) and pass them all as joint
+list to the appropriate `ag-config` or `ag-option` command. The assignment
+form, `--<option>=<value>`, sets only that value and leaves later arguments
+untouched. If the value itself starts with a dash, or the value parsing may
+cause any other misinterpretation, the user shall use assignment, likely with
+quotes, e. g. `--process="grep -v allies"`.
+
 Details depend on the category type:
 
 * `avail`
